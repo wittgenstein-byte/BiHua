@@ -91,15 +91,20 @@ Ensure you have **Node.js** (v18 or higher) and **npm** installed.
 
 ### Dataset Processing & Verification
 
-To process the master dictionary and check the stroke data coverage, run:
+Run the dictionary tests once, then regenerate both indexes and check the stroke data:
 
 ```bash
+npm test
 npm run build:data
 ```
 
-This runs:
-- `build-dictionary.mjs` to clean raw dictionary entries.
-- `check-stroke-coverage.mjs` to verify that all characters in the dictionary have a corresponding stroke file in `public/stroke/` (Achieved **100% stroke coverage**).
+Each meaning in `public/data/hsk_master_dictionary.json` has a permanent ID, even when two entries share a spelling and pronunciation. Keep the ID when editing or reordering entries.
+
+- To add a meaning, increment `lastIssued` in `scripts/word-ids.json` and assign the new number as `w_<number>`.
+- To remove a meaning, append its ID to `retiredIds`. Never decrease `lastIssued` or reuse a retired ID.
+- Commit the master dictionary, registry, and regenerated indexes together. The build rejects missing, duplicate, retired, and unissued IDs.
+
+`npm run build` also checks each character's stroke paths and median coordinates. Any failures stop the build and are listed in `src/data/missing-chars.json`.
 
 ### Run Locally
 

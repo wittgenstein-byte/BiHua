@@ -1,61 +1,49 @@
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const rootDir = path.resolve(__dirname, '..');
-
-const strokeDir = path.join(rootDir, 'public', 'stroke');
-const charsPath = path.join(rootDir, 'src', 'data', 'hsk-chars.json');
-const outputPath = path.join(rootDir, 'src', 'data', 'missing-chars.json');
-
-if (!fs.existsSync(charsPath)) {
-  console.error(`Error: ${charsPath} does not exist. Please run build-dictionary.mjs first.`);
-  process.exit(1);
+const root = fileURLToPath(new URL('../', import.meta.url));
+const dataDir = path.join(root, 'src/data');
+const chars = JSON.parse(fs.readFileSync(path.join(dataDir, 'hsk-chars.json'), 'utf8'));
+if (!Array.isArray(chars) || chars.length === 0) {
+  throw new Error('Expected a non-empty character index');
 }
 
-const charsList = JSON.parse(fs.readFileSync(charsPath, 'utf8'));
-
-let availableStrokes = new Set();
-if (fs.existsSync(strokeDir)) {
-  const files = fs.readdirSync(strokeDir);
-  files.forEach(file => {
-    if (file.endsWith('.json')) {
-      const char = path.basename(file, '.json');
-      availableStrokes.add(char);
+function checkStrokeFile(char) {
+  try {
+    const file = path.join(root, 'public/stroke', `${char}.json`);
+    const { strokes, medians } = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!Array.isArray(strokes) || !strokes.length ||
+        strokes.some(s => typeof s !== 'string' || !s.trim())) {
+      return 'Expected non-empty stroke paths';
     }
-  });
+    if (!Array.isArray(medians) || medians.length !== strokes.length) {
+      return 'Expected one median per stroke';
+    }
+    for (const line of medians) {
+      if (!Array.isArray(line) || line.length < 2 ||
+          line.some(p => !Array.isArray(p) || p.length !== 2 || !p.every(Number.isFinite))) {
+        return 'Invalid median coordinates';
+      }
+    }
+  } catch (error) {
+    if (error.code === 'ENOENT') return 'Missing stroke file';
+    if (error instanceof SyntaxError) return 'Invalid JSON';
+    return error.message;
+  }
 }
 
-console.log(`Total stroke JSON files in public/stroke/: ${availableStrokes.size}`);
-console.log(`Total unique HSK characters: ${charsList.length}`);
+const failures = [];
+for (const { char, appearsIn } of chars) {
+  const reason = checkStrokeFile(char);
+  if (reason) failures.push({ char, appearsIn, reason });
+}
 
-const missingChars = [];
-let coveredCount = 0;
-
-charsList.forEach(item => {
-  if (availableStrokes.has(item.char)) {
-    coveredCount++;
-  } else {
-    missingChars.push({
-      char: item.char,
-      appearsIn: item.appearsIn
-    });
-  }
-});
-
-const coveragePercent = ((coveredCount / charsList.length) * 100).toFixed(2);
-
-fs.writeFileSync(outputPath, JSON.stringify(missingChars, null, 2));
-
-console.log(`\n================ STROKE COVERAGE REPORT ================`);
-console.log(`Covered Characters: ${coveredCount} / ${charsList.length}`);
-console.log(`Missing Characters: ${missingChars.length}`);
-console.log(`Coverage Percentage: ${coveragePercent}%`);
-console.log(`Missing characters saved to: ${outputPath}`);
-console.log(`========================================================\n`);
-
-if (missingChars.length > 0) {
-  console.log(`Sample missing characters: ${missingChars.slice(0, 10).map(m => m.char).join(', ')}`);
+fs.writeFileSync(path.join(dataDir, 'missing-chars.json'), JSON.stringify(failures, null, 2));
+const covered = chars.length - failures.length;
+console.log(`Covered Characters: ${covered} / ${chars.length} (${(100 * covered / chars.length).toFixed(2)}%)`);
+if (failures.length) {
+  for (const { char, reason } of failures.slice(0, 10)) console.error(`${char}: ${reason}`);
+  console.error(`See src/data/missing-chars.json for all ${failures.length} failures.`);
+  process.exitCode = 1;
 }
