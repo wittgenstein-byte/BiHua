@@ -22,6 +22,7 @@ import {
   Info
 } from 'lucide-react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { wordPath } from '../utils/wordRoutes';
 import { useBookmarks } from '../hooks/useBookmarks';
 import { useDictionary } from '../hooks/useDictionary';
 import { useDecks } from '../hooks/useDecks';
@@ -227,7 +228,7 @@ export function ChallengePage() {
   const navigate = useNavigate();
 
   const { bookmarks } = useBookmarks();
-  const { words } = useDictionary();
+  const { words, idsByWord } = useDictionary();
   const { decks } = useDecks();
 
   // Resolve target folder
@@ -366,7 +367,7 @@ export function ChallengePage() {
       // Add to mastered map
       setMasteredMap(prev => {
         const next = new Map(prev);
-        next.set(currentWord.word, currentWord);
+        next.set(currentWord.id, currentWord);
         return next;
       });
 
@@ -769,15 +770,19 @@ export function ChallengePage() {
                   <CheckCircle2 className="w-3.5 h-3.5" /> คำศัพท์ที่ผ่านการทดสอบครบทั้งหมด ({masteredWordsList.length}/{totalWordsCount})
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {masteredWordsList.map((w, idx) => (
-                    <span
-                      key={idx}
-                      onClick={() => navigate(`/character/${encodeURIComponent(w.word)}?mode=practice`)}
+                  {masteredWordsList.map(w => (
+                    <button
+                      key={w.id}
+                      onClick={() => navigate(wordPath(w.id, 'practice'))}
                       className="px-2.5 py-1 rounded-xl bg-white dark:bg-slate-900/80 text-emerald-600 dark:text-emerald-300 text-xs font-bold border border-emerald-200 dark:border-emerald-500/20 flex items-center gap-1 cursor-pointer hover:bg-emerald-500 hover:text-white transition-colors"
                       title="Practice writing strokes"
                     >
-                      {w.word} <PenTool className="w-3 h-3 opacity-60" />
-                    </span>
+                      {w.word}
+                      {idsByWord.get(w.word)?.length > 1 && (
+                        <span className="font-medium">{w.pinyin} · {w.english} · HSK {w.level}</span>
+                      )}
+                      <PenTool className="w-3 h-3 shrink-0 opacity-60" />
+                    </button>
                   ))}
                 </div>
               </div>

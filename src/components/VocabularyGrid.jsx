@@ -41,7 +41,7 @@ export function VocabularyGrid({ words, onSelectWord, onPracticeWord }) {
           const bookmarked = isBookmarked(item.word);
           return (
             <div
-              key={item.id || item.word}
+              key={item.id}
               onClick={() => onSelectWord && onSelectWord(item)}
               className="group glass-card rounded-3xl p-5 cursor-pointer relative overflow-hidden flex flex-col justify-between"
             >

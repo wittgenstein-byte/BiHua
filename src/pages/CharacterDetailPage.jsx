@@ -1,37 +1,81 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { Play, Pause, RotateCcw, FastForward, PenTool, CheckCircle, AlertCircle, BookOpen, ArrowLeft, Bookmark } from 'lucide-react';
+import { Link, Navigate, useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { Play, Pause, RotateCcw, FastForward, PenTool, CheckCircle, AlertCircle, BookOpen, ArrowLeft, Bookmark, ChevronRight } from 'lucide-react';
 import { createStrokeWriter } from '../engine/strokeWriter';
 import { StrokeAnimatorController } from '../engine/strokeAnimator';
 import { useDictionary } from '../hooks/useDictionary';
 import { useBookmarks } from '../hooks/useBookmarks';
+import { resolveWordRoute, wordPath } from '../utils/wordRoutes';
 
 export function CharacterDetailPage() {
-  const { word: wordParam } = useParams();
+  const params = useParams();
   const [searchParams] = useSearchParams();
+  const dictionary = useDictionary();
+  const route = resolveWordRoute(params, dictionary);
+  const mode = params.char !== undefined || searchParams.get('mode') === 'practice' ? 'practice' : 'animate';
+
+  if (route.kind === 'redirect') return <Navigate replace to={wordPath(route.id, mode)} />;
+  if (route.kind === 'missing' || route.kind === 'choose') {
+    return (
+      <div className="max-w-xl mx-auto space-y-5">
+        <Link to="/dictionary" className="inline-flex items-center gap-2 text-sm font-bold text-rose-600 dark:text-rose-400">
+          <ArrowLeft className="w-4 h-4" /> Back to Search
+        </Link>
+        {route.kind === 'missing' ? (
+          <section className="glass-panel rounded-3xl p-6">
+            <h1 className="text-2xl font-bold">Word not found</h1>
+            <p className="mt-2 text-sm">This entry is unavailable. Search the dictionary for another word.</p>
+          </section>
+        ) : (
+          <section className="glass-panel rounded-3xl p-5 sm:p-7">
+            <h1 className="text-2xl font-bold">
+              Choose a meaning for <span className="font-chinese">{params.word ?? params.char}</span>
+            </h1>
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+              {mode === 'practice' ? 'Select the entry you want to practice.' : 'Select an entry to view its stroke order.'}
+            </p>
+            <ul className="space-y-3 mt-5">
+              {route.entries.map(entry => (
+                <li key={entry.id}>
+                  <Link to={wordPath(entry.id, mode)}
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 hover:border-rose-400 focus-visible:ring-2 focus-visible:ring-rose-500">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-lg font-bold text-rose-600 dark:text-rose-400">{entry.pinyin}</span>
+                        <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-xs font-bold">HSK {entry.level}</span>
+                      </div>
+                      <p className="mt-1 text-sm">{entry.english}</p>
+                    </div>
+                    <ChevronRight className="w-5 h-5 shrink-0 text-slate-400" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+    );
+  }
+
+  // Remount for a different entry, even if the two entries use the same character.
+  return <WordDetail key={route.entry.id ?? route.entry.word} wordObj={route.entry} mode={mode} />;
+}
+
+function WordDetail({ wordObj, mode }) {
   const navigate = useNavigate();
-  const { words, getWordsByChar } = useDictionary();
+  const { getWordsByChar, idsByWord } = useDictionary();
   const { isBookmarked, toggleBookmark } = useBookmarks();
-
-  const decodedWord = wordParam ? decodeURIComponent(wordParam) : '';
-  const wordObj = words.find(w => w.word === decodedWord) || {
-    word: decodedWord,
-    pinyin: '',
-    english: 'Chinese Character',
-    level: 1,
-    chars: [decodedWord]
-  };
-
   const bookmarked = isBookmarked(wordObj.word);
-  const chars = wordObj?.chars || [wordObj?.word || ''];
+  const chars = wordObj.chars;
 
   const [selectedCharIndex, setSelectedCharIndex] = useState(0);
-  const initialMode = searchParams.get('mode') === 'practice' ? 'practice' : 'animate';
-  const [mode, setMode] = useState(initialMode); // 'animate' | 'practice'
-
-  useEffect(() => {
-    setMode(searchParams.get('mode') === 'practice' ? 'practice' : 'animate');
-  }, [searchParams]);
+  const setMode = next => {
+    if (mode === next) return;
+    const path = wordObj.id
+      ? wordPath(wordObj.id, next)
+      : `/${next === 'practice' ? 'practice' : 'character'}/${encodeURIComponent(wordObj.word)}`;
+    navigate(path, { replace: true });
+  };
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [speed, setSpeed] = useState(1.0);
@@ -45,10 +89,11 @@ export function CharacterDetailPage() {
   const animatorRef = useRef(null);
 
   const currentChar = chars[selectedCharIndex] || chars[0];
-  const relatedWords = getWordsByChar ? getWordsByChar(currentChar).filter(w => w.word !== wordObj.word) : [];
+  const relatedWords = getWordsByChar(currentChar).filter(w => w.id !== wordObj.id);
 
   useEffect(() => {
-    if (!containerRef.current || !currentChar) return;
+    const container = containerRef.current;
+    if (!container || !currentChar) return;
 
     let cancelled = false;
     setMistakes(0);
@@ -57,7 +102,7 @@ export function CharacterDetailPage() {
     setIsPlaying(false);
 
     if (mode === 'animate') {
-      const writer = createStrokeWriter(containerRef.current, currentChar, {
+      const writer = createStrokeWriter(container, currentChar, {
         width: 300,
         height: 300,
         showOutline: true,
@@ -70,7 +115,7 @@ export function CharacterDetailPage() {
         animatorRef.current = new StrokeAnimatorController(writer);
       }
     } else if (mode === 'practice') {
-      const writer = createStrokeWriter(containerRef.current, currentChar, {
+      const writer = createStrokeWriter(container, currentChar, {
         width: 300,
         height: 300,
         showOutline: true,
@@ -93,7 +138,10 @@ export function CharacterDetailPage() {
 
     return () => {
       cancelled = true;
-      if (containerRef.current) containerRef.current.innerHTML = '';
+      writerRef.current?.cancelQuiz();
+      writerRef.current = null;
+      animatorRef.current = null;
+      container.replaceChildren();
     };
   }, [currentChar, mode, selectedCharIndex]);
 
@@ -119,14 +167,12 @@ export function CharacterDetailPage() {
     if (animatorRef.current) animatorRef.current.toggleRadicalHighlight(next);
   };
 
-  if (!decodedWord) return null;
-
   return (
     <div className="w-full max-w-3xl mx-auto space-y-6">
 
       {/* Breadcrumb */}
       <button
-        onClick={() => navigate(-1)}
+        onClick={() => window.history.state?.idx > 0 ? navigate(-1) : navigate('/dictionary', { replace: true })}
         className="flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white px-3.5 py-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm transition-all"
       >
         <ArrowLeft className="w-4 h-4" /> Back to Search
@@ -138,19 +184,19 @@ export function CharacterDetailPage() {
         {/* Header */}
         <div className="mb-6 flex items-start justify-between gap-4">
           <div>
-            <div className="flex items-center gap-3 mb-1">
+            <div className="flex flex-wrap items-center gap-3 mb-1">
               <h1 className="font-chinese text-5xl font-bold text-slate-900 dark:text-white tracking-normal">
                 {wordObj.word}
               </h1>
               <span className="text-xs font-bold px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-500/20 dark:text-rose-300 dark:border-rose-500/30">
-                HSK {wordObj.level}
+                {wordObj.id ? `HSK ${wordObj.level}` : 'Character'}
               </span>
             </div>
             <div className="text-lg font-bold text-rose-600 dark:text-rose-400">{wordObj.pinyin}</div>
             <div className="text-sm font-medium text-slate-600 dark:text-slate-300 mt-0.5">{wordObj.english}</div>
           </div>
 
-          <button
+          {wordObj.id && <button
             onClick={() => toggleBookmark(wordObj.word)}
             className={`flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-bold border transition-all ${
               bookmarked
@@ -160,7 +206,7 @@ export function CharacterDetailPage() {
           >
             <Bookmark className={`w-4 h-4 ${bookmarked ? 'fill-amber-500 dark:fill-amber-300' : ''}`} />
             <span>{bookmarked ? 'Bookmarked' : 'Bookmark'}</span>
-          </button>
+          </button>}
         </div>
 
         {/* Multi-Character Tabs */}
@@ -187,6 +233,7 @@ export function CharacterDetailPage() {
         <div className="w-full max-w-sm mx-auto flex items-center justify-center gap-1.5 mb-6 bg-slate-100/90 dark:bg-slate-900/90 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-800">
           <button
             onClick={() => setMode('animate')}
+            aria-pressed={mode === 'animate'}
             className={`flex-1 flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
               mode === 'animate'
                 ? 'bg-rose-600 text-white shadow-md'
@@ -198,6 +245,7 @@ export function CharacterDetailPage() {
           </button>
           <button
             onClick={() => setMode('practice')}
+            aria-pressed={mode === 'practice'}
             className={`flex-1 flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
               mode === 'practice'
                 ? 'bg-rose-600 text-white shadow-md'
@@ -306,16 +354,17 @@ export function CharacterDetailPage() {
               Other HSK Vocabulary Containing "{currentChar}":
             </h4>
             <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto pr-1">
-              {relatedWords.map((rw, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => navigate(`/character/${encodeURIComponent(rw.word)}`)}
+              {relatedWords.map(rw => (
+                <Link
+                  key={rw.id}
+                  to={wordPath(rw.id, mode)}
                   className="px-3.5 py-1.5 rounded-2xl bg-white dark:bg-slate-900/80 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-800 text-xs text-slate-800 dark:text-slate-200 hover:text-rose-600 dark:hover:text-rose-300 flex items-center gap-1.5 transition-colors shadow-sm"
                 >
                   <span className="font-chinese font-bold text-sm text-slate-900 dark:text-white">{rw.word}</span>
                   <span className="text-slate-500 dark:text-slate-400 font-medium">({rw.pinyin})</span>
-                  <span className="text-[10px] text-rose-600 dark:text-rose-400 font-bold">HSK {rw.level}</span>
-                </button>
+                  {idsByWord.get(rw.word)?.length > 1 && <span>{rw.english}</span>}
+                  <span className="shrink-0 text-[10px] text-rose-600 dark:text-rose-400 font-bold">HSK {rw.level}</span>
+                </Link>
               ))}
             </div>
           </div>
