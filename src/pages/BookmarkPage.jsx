@@ -25,6 +25,7 @@ import { NewFolderCard } from '../components/folder/NewFolderCard';
 import { FolderModal } from '../components/folder/FolderModal';
 import { AddWordsToFolderModal } from '../components/folder/AddWordsToFolderModal';
 import { SearchBar } from '../components/SearchBar';
+import { wordPath } from '../utils/wordRoutes';
 
 export function BookmarkPage() {
   const { bookmarks, clearBookmarks, totalBookmarks, toggleBookmark, isBookmarked } = useBookmarks();
@@ -420,7 +421,7 @@ export function BookmarkPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredFolderWords.map((w) => (
                 <div
-                  key={w.word}
+                  key={w.id}
                   className="group relative rounded-3xl bg-white dark:bg-slate-800/80 border border-slate-200/90 dark:border-slate-700/80 p-5 shadow-sm hover:shadow-md hover:border-rose-300 dark:hover:border-rose-500/40 transition-all flex flex-col justify-between"
                 >
                   {/* Top Bar: HSK Tag + Audio + Remove from folder */}
@@ -442,7 +443,7 @@ export function BookmarkPage() {
 
                   {/* Body: Hanzi + Pinyin + Meaning */}
                   <div
-                    onClick={() => navigate(`/character/${encodeURIComponent(w.word)}`)}
+                    onClick={() => navigate(wordPath(w.id))}
                     className="cursor-pointer space-y-1 mb-4"
                   >
                     <h3 className="font-chinese text-3xl font-semibold text-slate-900 dark:text-white group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors">
@@ -459,14 +460,14 @@ export function BookmarkPage() {
                   {/* Footer: Stroke Practice Link */}
                   <div className="pt-3 border-t border-slate-100 dark:border-slate-700/60 flex items-center justify-between">
                     <button
-                      onClick={() => navigate(`/character/${encodeURIComponent(w.word)}?mode=practice`)}
+                      onClick={() => navigate(wordPath(w.id, 'practice'))}
                       className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-600 dark:text-rose-400 hover:underline"
                     >
                       <PenTool className="w-3.5 h-3.5" /> Practice Stroke
                     </button>
 
                     <button
-                      onClick={() => navigate(`/character/${encodeURIComponent(w.word)}`)}
+                      onClick={() => navigate(wordPath(w.id))}
                       className="text-[11px] font-semibold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                     >
                       View Details →

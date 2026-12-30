@@ -4,7 +4,12 @@ import { createStrokeWriter } from '../engine/strokeWriter';
 import { StrokeAnimatorController } from '../engine/strokeAnimator';
 import { useDictionary } from '../hooks/useDictionary';
 
-export function CharacterDetailModal({ wordObj, initialMode = 'animate', onClose, onSelectWord }) {
+export function CharacterDetailModal(props) {
+  if (!props.wordObj) return null;
+  return <DetailModalContent key={props.wordObj.id} {...props} />;
+}
+
+function DetailModalContent({ wordObj, initialMode = 'animate', onClose, onSelectWord }) {
   const [selectedCharIndex, setSelectedCharIndex] = useState(0);
   const [mode, setMode] = useState(initialMode); // 'animate' | 'practice'
   const [isPlaying, setIsPlaying] = useState(false);
@@ -20,13 +25,13 @@ export function CharacterDetailModal({ wordObj, initialMode = 'animate', onClose
   const writerRef = useRef(null);
   const animatorRef = useRef(null);
 
-  const { getWordsByChar } = useDictionary();
+  const { getWordsByChar, getWordById, idsByWord } = useDictionary();
 
   const chars = wordObj?.chars || [wordObj?.word || ''];
   const currentChar = chars[selectedCharIndex] || chars[0];
 
   // Fetch cross-referenced words containing the current character
-  const relatedWords = getWordsByChar(currentChar).filter(w => w.word !== wordObj.word);
+  const relatedWords = getWordsByChar(currentChar).filter(w => w.id !== wordObj.id);
 
   // Initialize HanziWriter when modal mounts or mode/character changes
   useEffect(() => {
@@ -137,7 +142,6 @@ export function CharacterDetailModal({ wordObj, initialMode = 'animate', onClose
     }
   };
 
-  if (!wordObj) return null;
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md overflow-y-auto">
@@ -317,14 +321,15 @@ export function CharacterDetailModal({ wordObj, initialMode = 'animate', onClose
               Other HSK Vocabulary Containing "{currentChar}":
             </h4>
             <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto pr-1">
-              {relatedWords.map((rw, idx) => (
+              {relatedWords.map(rw => (
                 <button
-                  key={idx}
-                  onClick={() => onSelectWord(rw, mode)}
+                  key={rw.id}
+                  onClick={() => onSelectWord(getWordById(rw.id), mode)}
                   className="px-3 py-1.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-800 text-xs text-slate-200 hover:text-rose-300 flex items-center gap-1.5 transition-colors"
                 >
                   <span className="font-chinese font-bold text-sm text-white">{rw.word}</span>
                   <span className="text-slate-400 font-normal">({rw.pinyin})</span>
+                  {idsByWord.get(rw.word)?.length > 1 && <span>{rw.english}</span>}
                   <span className="text-[10px] text-rose-400 font-semibold">HSK {rw.level}</span>
                 </button>
               ))}

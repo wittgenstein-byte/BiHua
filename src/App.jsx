@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useParams, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Navbar } from './components/Navbar';
 import { PageSkeletonFallback } from './components/PageSkeletonFallback';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -11,11 +11,6 @@ const DictionaryPage = lazy(() => import('./pages/DictionaryPage'));
 const BookmarkPage = lazy(() => import('./pages/BookmarkPage'));
 const CharacterDetailPage = lazy(() => import('./pages/CharacterDetailPage'));
 const ChallengePage = lazy(() => import('./pages/ChallengePage'));
-
-function PracticeRedirect() {
-  const { char } = useParams();
-  return <Navigate to={`/character/${encodeURIComponent(char)}?mode=practice`} replace />;
-}
 
 function AppContent() {
   const { isDark } = useTheme();
@@ -60,9 +55,10 @@ function AppContent() {
             <Route path="/bookmark" element={<BookmarkPage />} />
             <Route path="/bookmark/:folderId" element={<BookmarkPage />} />
             <Route path="/bookmark/:folderId/challenge" element={<ChallengePage />} />
+            <Route path="/word/:wordId" element={<CharacterDetailPage />} />
             <Route path="/character/:word" element={<CharacterDetailPage />} />
             <Route path="/practice" element={<Navigate to="/dictionary" replace />} />
-            <Route path="/practice/:char" element={<PracticeRedirect />} />
+            <Route path="/practice/:char" element={<CharacterDetailPage />} />
             <Route path="/flashcards" element={<Navigate to="/bookmark" replace />} />
             <Route path="*" element={<Navigate to="/dictionary" replace />} />
           </Routes>

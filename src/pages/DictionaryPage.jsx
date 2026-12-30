@@ -6,6 +6,7 @@ import { useSearch } from '../hooks/useSearch';
 import { useDictionary } from '../hooks/useDictionary';
 import { Sparkles, BookOpen, PenTool } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { wordPath } from '../utils/wordRoutes';
 
 export function DictionaryPage() {
   const { query, setQuery, selectedLevel, setSelectedLevel, filteredWords, totalResults, loading: searchLoading } = useSearch();
@@ -16,12 +17,12 @@ export function DictionaryPage() {
 
   // Card click → Full Details & Animation page
   const handleCardClick = (word) => {
-    navigate(`/character/${encodeURIComponent(word.word)}`);
+    navigate(wordPath(word.id));
   };
 
   // Practice button → Direct practice mode on character page
   const handlePracticeClick = (word) => {
-    navigate(`/character/${encodeURIComponent(word.word)}?mode=practice`);
+    navigate(wordPath(word.id, 'practice'));
   };
 
   return (
